@@ -1,16 +1,46 @@
 // The single renderer used for the on-screen preview, printing and image export.
-import { pageSize, resolveLayout, cellRects } from './layouts.js';
+import { pageSize, pageMargin, resolveLayout, cellRects } from './layouts.js';
+import { CAPTION_FONTS, NOTE_LINE_COUNT } from './store.js';
 
 const ACCENT = '#2f6bff';
+const MM_PER_PT = 25.4 / 72;
+const PHOTO_LINE_SPACING = 1.5;
+
+function captionAreas(state, page, margin) {
+  const x = Math.max(3, margin);
+  const w = page.w - 2 * x;
+  let title = null;
+  let notes = null;
+  if (state.showTitle) {
+    const size = state.titleSizePt * MM_PER_PT;
+    title = { x, y: margin, w, h: size * 1.6 + 3, size };
+  }
+  if (state.showNotes) {
+    const size = state.notesSizePt * MM_PER_PT;
+    const lineHeight = Math.max(7, size * 1.35 + 1.75);
+    const h = 3 + NOTE_LINE_COUNT * lineHeight;
+    notes = { x, y: page.h - margin - h, w, h, size, lineHeight };
+  }
+  return { title, notes };
+}
 
 /** Page size, layout and cell rects for the current state. */
 export function pageModel(state) {
   const page = pageSize(state.paper, state.orientation);
   const spec = resolveLayout(state.layoutId, state.photos.length, state.orientation);
-  const rects = cellRects(spec, page, state.gapMm, state.marginMm);
-  const perPage = rects.length;
+  const { title, notes } = captionAreas(state, page, pageMargin(page, state.marginMm));
+  const cells = cellRects(spec, page, state.gapMm, state.marginMm, {
+    top: title?.h ?? 0,
+    bottom: notes?.h ?? 0,
+  });
+  // Keep the caption size consistent across cells and leave room for every photo.
+  const captionHeight = state.showPhotoCaptions
+    ? Math.min(state.photoCaptionSizePt * MM_PER_PT * PHOTO_LINE_SPACING, ...cells.map((cell) => cell.h * 0.45))
+    : 0;
+  const rects = captionHeight ? cells.map((cell) => ({ ...cell, h: cell.h - captionHeight })) : cells;
+  const perPage = cells.length;
   const pageCount = Math.max(1, Math.ceil(state.photos.length / perPage));
-  return { page, spec, rects, perPage, pageCount };
+  return { page, spec, cells, rects, title, notes, captionHeight, perPage, pageCount };
 }
 
 /** Where a photo lands inside a cell rect (same units as the rect). */
@@ -82,6 +112,57 @@ function drawPlaceholder(ctx, rect, radius, dpr) {
   ctx.stroke();
 }
 
+function drawText(ctx, value, x, y, width) {
+  const text = value.trim();
+  if (!text) return;
+  if (ctx.measureText(text).width <= width) {
+    ctx.fillText(text, x, y);
+    return;
+  }
+
+  const chars = Array.from(text);
+  const shortened = (length) => `${chars.slice(0, length).join('').trimEnd()}…`;
+  let lo = 0;
+  let hi = chars.length - 1;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (ctx.measureText(shortened(mid)).width <= width) lo = mid;
+    else hi = mid - 1;
+  }
+  ctx.fillText(shortened(lo), x, y, width);
+}
+
+function drawRule(ctx, x, y, width) {
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + width, y);
+  ctx.stroke();
+}
+
+function drawSheetCaptions(ctx, state, { title, notes }, scale, font) {
+  if (title) {
+    ctx.font = `bold ${title.size * scale}px ${font}`;
+    ctx.textAlign = 'center';
+    const contentHeight = title.h - 3;
+    if (state.titleText.trim()) {
+      drawText(ctx, state.titleText, (title.x + title.w / 2) * scale,
+        (title.y + contentHeight / 2) * scale, title.w * scale);
+    } else {
+      drawRule(ctx, title.x * scale, (title.y + contentHeight) * scale, title.w * scale);
+    }
+  }
+  if (notes) {
+    ctx.font = `${notes.size * scale}px ${font}`;
+    ctx.textAlign = 'left';
+    for (let i = 0; i < NOTE_LINE_COUNT; i++) {
+      const y = notes.y + 3 + (i + 1) * notes.lineHeight - 0.75;
+      drawRule(ctx, notes.x * scale, y * scale, notes.w * scale);
+      drawText(ctx, state.noteLines[i], (notes.x + 1) * scale,
+        (y - notes.size * 0.65) * scale, (notes.w - 2) * scale);
+    }
+  }
+}
+
 /**
  * Draw one page onto ctx, scaled at pxPerMm.
  * Options:
@@ -89,12 +170,24 @@ function drawPlaceholder(ctx, rect, radius, dpr) {
  *   images – Map of photo id → decoded image to draw instead of photo.img.
  */
 export function drawPage(ctx, state, model, pageIndex, pxPerMm, { ui = null, images = null } = {}) {
-  const { page, rects, perPage } = model;
+  const { page, rects, perPage, captionHeight } = model;
   const radius = state.radiusMm * pxPerMm;
 
   ctx.save();
   ctx.fillStyle = state.bg;
   ctx.fillRect(0, 0, page.w * pxPerMm, page.h * pxPerMm);
+
+  const font = CAPTION_FONTS[state.captionFont] || CAPTION_FONTS.Arial;
+  ctx.fillStyle = state.bg === '#111111' ? '#f5f5f7' : '#1c1c1e';
+  ctx.strokeStyle = '#888888';
+  ctx.lineWidth = 0.22 * pxPerMm;
+  ctx.textBaseline = 'middle';
+  drawSheetCaptions(ctx, state, model, pxPerMm, font);
+
+  if (captionHeight) {
+    ctx.font = `${captionHeight * pxPerMm / PHOTO_LINE_SPACING}px ${font}`;
+    ctx.textAlign = 'center';
+  }
 
   rects.forEach((mm, i) => {
     const rect = { x: mm.x * pxPerMm, y: mm.y * pxPerMm, w: mm.w * pxPerMm, h: mm.h * pxPerMm };
@@ -106,8 +199,13 @@ export function drawPage(ctx, state, model, pageIndex, pxPerMm, { ui = null, ima
     else if (ui) drawPlaceholder(ctx, rect, radius, ui.dpr);
     ctx.restore();
 
+    if (captionHeight && photo?.caption) {
+      drawText(ctx, photo.caption, rect.x + rect.w / 2, rect.y + rect.h + captionHeight * pxPerMm / 2,
+        rect.w - 2 * pxPerMm);
+    }
+
     if (ui && photo && photo.id === ui.selectedId) {
-      const lw = 3 * ui.dpr;
+      const lw = Math.min(3 * ui.dpr, rect.w / 2, rect.h / 2);
       ctx.save();
       ctx.strokeStyle = ACCENT;
       ctx.lineWidth = lw;

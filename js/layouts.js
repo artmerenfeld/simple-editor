@@ -74,18 +74,22 @@ export function resolveLayout(layoutId, photoCount, orientation) {
   return orientation === 'landscape' ? transpose(spec) : spec;
 }
 
-/** Cell rectangles in mm for a page of size {w, h}. */
-export function cellRects(spec, page, gapMm, marginMm) {
-  // Keep margins and gaps from swallowing the whole page.
-  const margin = Math.max(0, Math.min(marginMm, page.w / 4, page.h / 4));
+export function pageMargin(page, marginMm) {
+  return Math.max(0, Math.min(marginMm, page.w / 4, page.h / 4));
+}
+
+/** Cell rectangles in mm, with space reserved above and below the grid. */
+export function cellRects(spec, page, gapMm, marginMm, { top = 0, bottom = 0 } = {}) {
+  const margin = pageMargin(page, marginMm);
   const cw = page.w - 2 * margin;
-  const ch = page.h - 2 * margin;
+  const ch = page.h - 2 * margin - top - bottom;
+  // Keep gaps from swallowing the grid.
   const gap = Math.max(0, Math.min(gapMm, (cw / spec.cols) * 0.5, (ch / spec.rows) * 0.5));
   const colW = (cw - gap * (spec.cols - 1)) / spec.cols;
   const rowH = (ch - gap * (spec.rows - 1)) / spec.rows;
   return spec.cells.map(({ c, r, cs, rs }) => ({
     x: margin + c * (colW + gap),
-    y: margin + r * (rowH + gap),
+    y: margin + top + r * (rowH + gap),
     w: cs * colW + (cs - 1) * gap,
     h: rs * rowH + (rs - 1) * gap,
   }));

@@ -1,6 +1,20 @@
 // App state plus IndexedDB persistence, so work survives Safari reloading the tab.
 // Collage and Batch are separate workspaces: each keeps its own settings and photos.
 
+export const CAPTION_FONTS = {
+  Arial: 'Arial, sans-serif',
+  Georgia: 'Georgia, serif',
+  'Courier New': '"Courier New", monospace',
+};
+
+export const CAPTION_SIZES = {
+  titleSizePt: { min: 12, max: 40 },
+  notesSizePt: { min: 8, max: 18 },
+  photoCaptionSizePt: { min: 8, max: 18 },
+};
+
+export const NOTE_LINE_COUNT = 3;
+
 export const DEFAULTS = {
   paper: 'A4',
   orientation: 'portrait',
@@ -9,6 +23,15 @@ export const DEFAULTS = {
   marginMm: 8,
   radiusMm: 0,
   bg: '#ffffff',
+  showTitle: false,
+  titleText: '',
+  showNotes: false,
+  noteLines: Array(NOTE_LINE_COUNT).fill(''),
+  showPhotoCaptions: false,
+  captionFont: 'Arial',
+  titleSizePt: 22,
+  notesSizePt: 12,
+  photoCaptionSizePt: 10,
 };
 
 export const MODES = {
@@ -94,7 +117,9 @@ async function run(storeName, mode, fn) {
 function snapshotOf(ws) {
   const settings = {};
   for (const key of Object.keys(DEFAULTS)) settings[key] = ws[key];
-  const photos = ws.photos.map(({ id, rotation, fit, zoom, panX, panY }) => ({ id, rotation, fit, zoom, panX, panY }));
+  const photos = ws.photos.map(({ id, rotation, fit, zoom, panX, panY, caption }) => (
+    { id, rotation, fit, zoom, panX, panY, caption }
+  ));
   return { settings, photos };
 }
 

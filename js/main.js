@@ -2,7 +2,7 @@ import { LAYOUTS, PAPER, pageSize, resolveLayout, cellRects } from './layouts.js
 import { pageModel, drawPage, placement } from './render.js';
 import { downscale, photoFromBlob, releasePhoto } from './images.js';
 import {
-  state, MODES, subscribe, changed, set, switchMode, restore,
+  state, MODES, CAPTION_FONTS, CAPTION_SIZES, NOTE_LINE_COUNT, subscribe, changed, set, switchMode, restore,
   saveBlob, deleteBlobs, loadSaved, persistNow,
 } from './store.js';
 import {
@@ -57,6 +57,11 @@ function draw() {
 }
 
 // --- Controls -------------------------------------------------------------------
+
+const settingSliders = document.querySelectorAll('input[type="range"][data-setting]');
+const captionToggles = document.querySelectorAll('[data-caption-toggle]');
+const noteInputs = document.querySelectorAll('[data-note-line]');
+const fontSelect = $('caption-font');
 
 function selectedPhoto() {
   return state.photos.find((p) => p.id === ui.selectedId) || null;
@@ -116,6 +121,23 @@ function updatePager() {
   $('btn-next').disabled = ui.page >= model.pageCount - 1;
 }
 
+function syncText(input, value) {
+  if (input.value !== value) input.value = value;
+}
+
+function updateCaptionControls() {
+  let enabled = false;
+  for (const toggle of captionToggles) {
+    toggle.checked = state[toggle.dataset.captionToggle];
+    $(toggle.getAttribute('aria-controls')).hidden = !toggle.checked;
+    enabled ||= toggle.checked;
+  }
+  $('caption-fields').hidden = !enabled;
+  fontSelect.value = state.captionFont;
+  syncText($('title-text'), state.titleText);
+  for (const input of noteInputs) syncText(input, state.noteLines[Number(input.dataset.noteLine)]);
+}
+
 function updateControls() {
   const photo = selectedPhoto();
   $('panel-main').hidden = !!photo;
@@ -125,6 +147,8 @@ function updateControls() {
   $('btn-output').disabled = state.photos.length === 0;
 
   if (photo) {
+    $('photo-caption-field').hidden = !state.showPhotoCaptions;
+    syncText($('photo-caption-text'), photo.caption);
     $('zoom').value = photo.zoom;
     $('zoom-out').textContent = `${photo.zoom.toFixed(1)}×`;
     $('fit-label').textContent = photo.fit === 'fill' ? 'Show all' : 'Fill cell';
@@ -139,11 +163,13 @@ function updateControls() {
   document.querySelectorAll('.segmented[data-setting]').forEach((group) => {
     group.querySelectorAll('button').forEach((b) => setPressed(b, state[group.dataset.setting] === b.dataset.value));
   });
-  document.querySelectorAll('input[type="range"][data-setting]').forEach((input) => {
-    input.value = state[input.dataset.setting];
-    document.querySelector(`output[data-for="${input.dataset.setting}"]`).textContent = `${state[input.dataset.setting]} mm`;
+  settingSliders.forEach((input) => {
+    const key = input.dataset.setting;
+    input.value = state[key];
+    document.querySelector(`output[data-for="${key}"]`).textContent = `${state[key]} ${input.dataset.unit || 'mm'}`;
   });
   document.querySelectorAll('[data-bg]').forEach((b) => setPressed(b, b.dataset.bg === state.bg));
+  updateCaptionControls();
 }
 
 function select(id) {
@@ -265,6 +291,7 @@ async function replaceSelected(file) {
     const photo = await importFile(file);
     const index = state.photos.indexOf(old);
     if (index < 0) return;
+    photo.caption = old.caption;
     state.photos[index] = photo;
     deleteBlobs([old.id]);
     releasePhoto(old);
@@ -327,6 +354,7 @@ function startOver() {
 
 async function openOutput() {
   if (!state.photos.length) return;
+  const outputState = { ...state, photos: state.photos.map((photo) => ({ ...photo })) };
   select(null);
   const job = { cancelled: false };
   showSheet({
@@ -336,14 +364,15 @@ async function openOutput() {
     actions: [{ label: 'Cancel', onClick: () => { job.cancelled = true; closeSheet(); } }],
   });
   try {
-    const rendered = await renderPages(state, {
-      dpi: MODES[state.mode].dpi,
+    const rendered = await renderPages(outputState, {
+      dpi: MODES[outputState.mode].dpi,
       job,
       onProgress: (i, n) => setSheetText(n > 1 ? `Page ${i} of ${n}` : ''),
     });
+    if (job.cancelled) return;
     const count = rendered.pages.length;
     const direct = count <= DIRECT_PRINT_MAX_PAGES;
-    if (direct) await preparePrint(rendered, state);
+    if (direct) await preparePrint(rendered, outputState);
     else clearPrint();
     if (job.cancelled) return;
 
@@ -365,8 +394,8 @@ async function openOutput() {
     showSheet({
       title: count > 1 ? `Ready · ${count} pages` : 'Ready',
       text: direct
-        ? `${state.paper}, ${state.orientation}`
-        : `${state.paper}, ${state.orientation}. In the menu that opens, choose Print, or Save to Files.`,
+        ? `${outputState.paper}, ${outputState.orientation}`
+        : `${outputState.paper}, ${outputState.orientation}. In the menu that opens, choose Print, or Save to Files.`,
       actions,
     });
   } catch (err) {
@@ -391,7 +420,7 @@ function cellAt(clientX, clientY) {
   const r = canvas.getBoundingClientRect();
   const x = ((clientX - r.left) / r.width) * model.page.w;
   const y = ((clientY - r.top) / r.height) * model.page.h;
-  return model.rects.findIndex((c) => x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h);
+  return model.cells.findIndex((c) => x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h);
 }
 
 function photoInCell(cell) {
@@ -520,6 +549,7 @@ document.querySelectorAll('[role="tab"]').forEach((tab) => {
   tab.addEventListener('click', () => {
     document.querySelectorAll('[role="tab"]').forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
     document.querySelectorAll('[data-tab-body]').forEach((body) => { body.hidden = body.dataset.tabBody !== tab.dataset.tab; });
+    requestDraw();
   });
 });
 
@@ -539,11 +569,32 @@ document.querySelectorAll('.segmented[data-setting]').forEach((group) => {
   });
 });
 
-document.querySelectorAll('input[type="range"][data-setting]').forEach((input) => {
-  input.addEventListener('input', () => set({ [input.dataset.setting]: Number(input.value) }));
+settingSliders.forEach((input) => {
+  const key = input.dataset.setting;
+  const limits = CAPTION_SIZES[key];
+  if (limits) {
+    input.min = limits.min;
+    input.max = limits.max;
+  }
+  input.addEventListener('input', () => set({ [key]: Number(input.value) }));
 });
 
 document.querySelectorAll('[data-bg]').forEach((b) => b.addEventListener('click', () => set({ bg: b.dataset.bg })));
+
+for (const toggle of captionToggles) {
+  toggle.addEventListener('change', () => set({ [toggle.dataset.captionToggle]: toggle.checked }));
+}
+fontSelect.replaceChildren(...Object.keys(CAPTION_FONTS).map((name) => new Option(name)));
+fontSelect.addEventListener('change', () => set({ captionFont: fontSelect.value }));
+$('title-text').addEventListener('input', (e) => set({ titleText: e.target.value }));
+for (const input of noteInputs) {
+  input.addEventListener('input', () => {
+    const noteLines = [...state.noteLines];
+    noteLines[Number(input.dataset.noteLine)] = input.value;
+    set({ noteLines });
+  });
+}
+$('photo-caption-text').addEventListener('input', (e) => editSelected((p) => { p.caption = e.target.value; }));
 
 $('zoom').addEventListener('input', (e) => editSelected((p) => { p.zoom = Number(e.target.value); }));
 $('btn-rotate').addEventListener('click', () => editSelected((p) => {
@@ -591,6 +642,18 @@ function validSettings(saved, mode) {
     if (Number.isFinite(saved[key])) s[key] = saved[key];
   }
   if (typeof saved.bg === 'string') s.bg = saved.bg;
+  for (const key of ['showTitle', 'showNotes', 'showPhotoCaptions']) {
+    if (typeof saved[key] === 'boolean') s[key] = saved[key];
+  }
+  if (typeof saved.titleText === 'string') s.titleText = saved.titleText;
+  if (Array.isArray(saved.noteLines)) {
+    s.noteLines = Array.from({ length: NOTE_LINE_COUNT }, (_, i) =>
+      typeof saved.noteLines[i] === 'string' ? saved.noteLines[i] : '');
+  }
+  if (typeof CAPTION_FONTS[saved.captionFont] === 'string') s.captionFont = saved.captionFont;
+  for (const [key, { min, max }] of Object.entries(CAPTION_SIZES)) {
+    if (Number.isFinite(saved[key])) s[key] = clamp(Math.round(saved[key]), min, max);
+  }
   return s;
 }
 

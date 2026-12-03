@@ -46,11 +46,12 @@
     </div>
 
     <section id="controls" class="controls">
-      <!-- Default panel: layout and page settings -->
+      <!-- Default panel: layout, page and caption settings -->
       <div id="panel-main">
         <div class="tabs" role="tablist">
           <button type="button" role="tab" data-tab="layout" aria-selected="true">Layout</button>
           <button type="button" role="tab" data-tab="page" aria-selected="false">Page</button>
+          <button type="button" role="tab" data-tab="captions" aria-selected="false">Captions</button>
         </div>
 
         <div class="tab-body" data-tab-body="layout">
@@ -94,6 +95,60 @@
           </div>
         </div>
 
+        <div class="tab-body" data-tab-body="captions" hidden>
+          <div class="caption-options" role="group" aria-label="Caption areas">
+            <label>
+              <input type="checkbox" data-caption-toggle="showTitle" aria-controls="title-fields">
+              Top title
+            </label>
+            <label>
+              <input type="checkbox" data-caption-toggle="showNotes" aria-controls="notes-fields">
+              Bottom notes
+            </label>
+            <label>
+              <input type="checkbox" data-caption-toggle="showPhotoCaptions" aria-controls="photo-caption-fields">
+              Photo captions
+            </label>
+          </div>
+          <div id="caption-fields" class="caption-fields" hidden>
+            <label class="caption-field">
+              <span>Font</span>
+              <select id="caption-font"></select>
+            </label>
+            <div id="title-fields" class="caption-group" hidden>
+              <label class="caption-field">
+                <span>Title text</span>
+                <input id="title-text" type="text" placeholder="Leave blank for handwriting">
+              </label>
+              <label class="slider">
+                <span>Title size</span>
+                <input type="range" data-setting="titleSizePt" data-unit="pt">
+                <output data-for="titleSizePt"></output>
+              </label>
+            </div>
+            <div id="notes-fields" class="caption-group" hidden>
+              <div class="note-lines" role="group" aria-label="Notes">
+                <input type="text" data-note-line="0" aria-label="Note line 1" placeholder="Note line 1">
+                <input type="text" data-note-line="1" aria-label="Note line 2" placeholder="Note line 2">
+                <input type="text" data-note-line="2" aria-label="Note line 3" placeholder="Note line 3">
+              </div>
+              <label class="slider">
+                <span>Notes size</span>
+                <input type="range" data-setting="notesSizePt" data-unit="pt">
+                <output data-for="notesSizePt"></output>
+              </label>
+            </div>
+            <div id="photo-caption-fields" class="caption-group" hidden>
+              <label class="slider">
+                <span>Caption size</span>
+                <input type="range" data-setting="photoCaptionSizePt" data-unit="pt">
+                <output data-for="photoCaptionSizePt"></output>
+              </label>
+              <p class="hint">Tap a photo to edit its caption.</p>
+            </div>
+          </div>
+        </div>
+
         <button id="btn-output" class="btn btn-primary btn-block" type="button" disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 18H4v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7h-3M7 14h10v7H7z"/></svg>
           Print or save
@@ -103,6 +158,10 @@
       <!-- Photo panel: shown while a photo is selected -->
       <div id="panel-photo" hidden>
         <p id="photo-hint" class="hint">Drag to move · pinch or slide to zoom</p>
+        <label id="photo-caption-field" class="caption-field" hidden>
+          <span>Caption</span>
+          <input id="photo-caption-text" type="text">
+        </label>
         <label class="slider">
           <span>Zoom</span>
           <input id="zoom" type="range" min="1" max="4" step="0.01">

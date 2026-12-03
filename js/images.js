@@ -53,6 +53,7 @@ export async function photoFromBlob(blob, meta = {}) {
       zoom: meta.zoom || 1,
       panX: meta.panX || 0,
       panY: meta.panY || 0,
+      caption: typeof meta.caption === 'string' ? meta.caption : '',
       w: img.naturalWidth,
       h: img.naturalHeight,
       img,
