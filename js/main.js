@@ -2,7 +2,7 @@ import { LAYOUTS, PAPER, pageSize, resolveLayout, cellRects } from './layouts.js
 import { pageModel, drawPage, placement, loadCaptionFont } from './render.js';
 import { downscale, photoFromBlob, releasePhoto } from './images.js';
 import {
-  state, MODES, CAPTION_FONTS, CAPTION_SIZES, NOTE_LINE_COUNT, subscribe, changed, set, switchMode, restore,
+  state, MODES, CAPTION_FONTS, CAPTION_SIZES, NOTE_ROW_OPTIONS, subscribe, changed, set, switchMode, restore,
   saveBlob, deleteBlobs, loadSaved, persistNow,
 } from './store.js';
 import {
@@ -66,6 +66,7 @@ function draw() {
 const settingSliders = document.querySelectorAll('input[type="range"][data-setting]');
 const captionToggles = document.querySelectorAll('[data-caption-toggle]');
 const fontSelect = $('caption-font');
+const notesRowsSelect = $('notes-rows');
 
 function selectedPhoto() {
   return state.photos.find((p) => p.id === ui.selectedId) || null;
@@ -139,6 +140,7 @@ function updateCaptionControls() {
   $('caption-fields').hidden = !enabled;
   $('btn-edit-photo-captions').disabled = state.photos.length === 0;
   fontSelect.value = state.captionFont;
+  notesRowsSelect.value = String(state.notesRows);
   syncText($('title-text'), state.titleText);
   syncText($('notes-text'), state.notesText);
 }
@@ -604,6 +606,8 @@ for (const toggle of captionToggles) {
 }
 fontSelect.replaceChildren(...Object.keys(CAPTION_FONTS).map((name) => new Option(name)));
 fontSelect.addEventListener('change', () => set({ captionFont: fontSelect.value }));
+notesRowsSelect.replaceChildren(...NOTE_ROW_OPTIONS.map((rows) => new Option(String(rows))));
+notesRowsSelect.addEventListener('change', () => set({ notesRows: Number(notesRowsSelect.value) }));
 $('title-text').addEventListener('input', (e) => set({ titleText: e.target.value }));
 $('notes-text').addEventListener('input', (e) => set({ notesText: e.target.value }));
 $('btn-edit-photo-captions').addEventListener('click', () => editPhotoCaption(ui.page * model.perPage));
@@ -665,10 +669,11 @@ function validSettings(saved, mode) {
     if (typeof saved[key] === 'boolean') s[key] = saved[key];
   }
   if (typeof saved.titleText === 'string') s.titleText = saved.titleText;
+  if (NOTE_ROW_OPTIONS.includes(saved.notesRows)) s.notesRows = saved.notesRows;
   if (typeof saved.notesText === 'string') {
     s.notesText = saved.notesText.replace(/\r\n?/g, '\n');
   } else if (Array.isArray(saved.noteLines)) {
-    s.notesText = saved.noteLines.slice(0, NOTE_LINE_COUNT)
+    s.notesText = saved.noteLines
       .map((line) => (typeof line === 'string' ? line : '')).join('\n').trimEnd();
   }
   if (typeof CAPTION_FONTS[saved.captionFont] === 'string') s.captionFont = saved.captionFont;

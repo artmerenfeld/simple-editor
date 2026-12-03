@@ -1,6 +1,6 @@
 // The single renderer used for the on-screen preview, printing and image export.
 import { pageSize, pageMargin, resolveLayout, cellRects } from './layouts.js';
-import { CAPTION_FONTS, NOTE_LINE_COUNT } from './store.js';
+import { CAPTION_FONTS } from './store.js';
 
 const ACCENT = '#2f6bff';
 const MM_PER_PT = 25.4 / 72;
@@ -27,8 +27,9 @@ function captionAreas(state, page, margin) {
   if (state.showNotes) {
     const size = state.notesSizePt * MM_PER_PT;
     const lineHeight = Math.max(7, size * 1.35 + 1.75);
-    const h = 3 + NOTE_LINE_COUNT * lineHeight;
-    notes = { x, y: page.h - margin - h, w, h, size, lineHeight };
+    const rows = state.notesRows;
+    const h = 3 + rows * lineHeight;
+    notes = { x, y: page.h - margin - h, w, h, size, lineHeight, rows };
   }
   return { title, notes };
 }
@@ -146,12 +147,12 @@ function drawText(ctx, value, x, y, width) {
   ctx.fillText(chars.slice(0, count).join('').trimEnd() + '…', x, y, width);
 }
 
-function wrapNotes(ctx, value, width) {
+function wrapNotes(ctx, value, width, rows) {
   const paragraphs = value.trimEnd().split('\n');
   const lines = [];
   for (const [i, paragraph] of paragraphs.entries()) {
     let remaining = paragraph.trim();
-    while (lines.length < NOTE_LINE_COUNT - 1 && ctx.measureText(remaining).width > width) {
+    while (lines.length < rows - 1 && ctx.measureText(remaining).width > width) {
       const chars = Array.from(remaining);
       const length = Math.max(1, fittingLength(ctx, chars, width));
       const prefix = chars.slice(0, length).join('');
@@ -160,9 +161,9 @@ function wrapNotes(ctx, value, width) {
       lines.push(remaining.slice(0, cut).trimEnd());
       remaining = remaining.slice(cut).trimStart();
     }
-    if (lines.length === NOTE_LINE_COUNT - 1 && i < paragraphs.length - 1) remaining += ' …';
+    if (lines.length === rows - 1 && i < paragraphs.length - 1) remaining += ' …';
     lines.push(remaining);
-    if (lines.length === NOTE_LINE_COUNT) break;
+    if (lines.length === rows) break;
   }
   return lines;
 }
@@ -190,8 +191,8 @@ function drawSheetCaptions(ctx, state, { title, notes }, scale, font) {
     ctx.font = `${notes.size * scale}px ${font}`;
     ctx.textAlign = 'left';
     const width = (notes.w - 2) * scale;
-    const lines = wrapNotes(ctx, state.notesText, width);
-    for (let i = 0; i < NOTE_LINE_COUNT; i++) {
+    const lines = wrapNotes(ctx, state.notesText, width, notes.rows);
+    for (let i = 0; i < notes.rows; i++) {
       const y = notes.y + 3 + (i + 1) * notes.lineHeight - 0.75;
       drawRule(ctx, notes.x * scale, y * scale, notes.w * scale);
       drawText(ctx, lines[i] ?? '', (notes.x + 1) * scale, (y - notes.size * 0.65) * scale, width);

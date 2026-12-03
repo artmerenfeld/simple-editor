@@ -16,7 +16,7 @@ export const CAPTION_SIZES = {
   photoCaptionSizePt: { min: 8, max: 18 },
 };
 
-export const NOTE_LINE_COUNT = 3;
+export const NOTE_ROW_OPTIONS = [1, 2, 3, 4, 5, 6];
 
 export const DEFAULTS = {
   paper: 'A4',
@@ -30,6 +30,7 @@ export const DEFAULTS = {
   titleText: '',
   showNotes: false,
   notesText: '',
+  notesRows: 3,
   showPhotoCaptions: false,
   captionFont: 'Caveat',
   titleSizePt: 22,
