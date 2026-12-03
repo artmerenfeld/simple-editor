@@ -1,3 +1,22 @@
+@font-face {
+  font-family: Caveat;
+  src: url("../fonts/Caveat.ttf") format("truetype");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Marck Script";
+  src: url("../fonts/MarckScript.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Neucha;
+  src: url("../fonts/Neucha.ttf") format("truetype");
+  font-display: swap;
+}
+
 :root {
   --bg: #f5f5f7;
   --surface: #ffffff;
@@ -225,6 +244,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   cursor: pointer;
 }
 .caption-options input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.caption-edit-btn { min-height: 44px; color: var(--accent); }
 .caption-fields {
   display: grid;
   gap: 12px;
@@ -235,7 +255,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   margin: -3px;
   padding: 3px;
 }
-.caption-group, .note-lines { display: grid; gap: 4px; }
+.caption-group { display: grid; gap: 4px; }
 .caption-group .slider { grid-template-columns: 84px minmax(0, 1fr) 52px; }
 .caption-field {
   display: grid;
@@ -244,7 +264,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   gap: 10px;
   font-size: 15px;
 }
-.caption-field input, .caption-field select, .note-lines input {
+.caption-field input, .caption-field select, .caption-field textarea, .photo-caption-editor input {
   width: 100%;
   min-width: 0;
   min-height: 40px;
@@ -256,6 +276,17 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   font: inherit;
   font-size: 16px;
 }
+.caption-field textarea { resize: vertical; }
+.photo-caption-editor { display: grid; gap: 4px; }
+.caption-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.caption-nav button { background: var(--surface-2); }
 
 .hint { margin: 0; text-align: center; color: var(--muted); font-size: 14px; }
 .hint.active { color: var(--accent); font-weight: 600; }

@@ -1,6 +1,6 @@
 // Print, image and PDF output. Every page is rendered once at print resolution and reused.
 import { PAPER } from './layouts.js';
-import { pageModel, drawPage } from './render.js';
+import { pageModel, drawPage, loadCaptionFont } from './render.js';
 
 const JPEG_QUALITY = 0.92;
 const PT_PER_MM = 72 / 25.4;
@@ -35,6 +35,8 @@ async function decodePhotos(photos) {
  * Set job.cancelled = true to stop; the promise then rejects with Cancelled.
  */
 export async function renderPages(state, { dpi = 300, onProgress, job = {} } = {}) {
+  if (state.showTitle || state.showNotes || state.showPhotoCaptions) await loadCaptionFont(state.captionFont);
+  if (job.cancelled) throw new Cancelled();
   const model = pageModel(state);
   const pxPerMm = dpi / 25.4;
   const widthPx = Math.round(model.page.w * pxPerMm);

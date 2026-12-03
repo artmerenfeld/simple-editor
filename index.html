@@ -106,10 +106,13 @@
               Bottom notes
             </label>
             <label>
-              <input type="checkbox" data-caption-toggle="showPhotoCaptions" aria-controls="photo-caption-fields">
+              <input type="checkbox" data-caption-toggle="showPhotoCaptions" aria-controls="photo-caption-fields btn-edit-photo-captions">
               Photo captions
             </label>
           </div>
+          <button id="btn-edit-photo-captions" class="btn caption-edit-btn" type="button" aria-controls="photo-caption-field" hidden>
+            Edit photo captions
+          </button>
           <div id="caption-fields" class="caption-fields" hidden>
             <label class="caption-field">
               <span>Font</span>
@@ -127,11 +130,10 @@
               </label>
             </div>
             <div id="notes-fields" class="caption-group" hidden>
-              <div class="note-lines" role="group" aria-label="Notes">
-                <input type="text" data-note-line="0" aria-label="Note line 1" placeholder="Note line 1">
-                <input type="text" data-note-line="1" aria-label="Note line 2" placeholder="Note line 2">
-                <input type="text" data-note-line="2" aria-label="Note line 3" placeholder="Note line 3">
-              </div>
+              <label class="caption-field">
+                <span>Notes</span>
+                <textarea id="notes-text" rows="3" placeholder="Leave blank for handwriting"></textarea>
+              </label>
               <label class="slider">
                 <span>Notes size</span>
                 <input type="range" data-setting="notesSizePt" data-unit="pt">
@@ -144,7 +146,6 @@
                 <input type="range" data-setting="photoCaptionSizePt" data-unit="pt">
                 <output data-for="photoCaptionSizePt"></output>
               </label>
-              <p class="hint">Tap a photo to edit its caption.</p>
             </div>
           </div>
         </div>
@@ -157,11 +158,19 @@
 
       <!-- Photo panel: shown while a photo is selected -->
       <div id="panel-photo" hidden>
+        <div id="photo-caption-field" class="photo-caption-editor" hidden>
+          <div class="caption-nav">
+            <button id="btn-caption-prev" class="icon-btn" type="button" data-caption-step="-1" aria-label="Previous photo">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+            </button>
+            <label id="photo-caption-label" for="photo-caption-text">Photo caption</label>
+            <button id="btn-caption-next" class="icon-btn" type="button" data-caption-step="1" aria-label="Next photo">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+          <input id="photo-caption-text" type="text" placeholder="Enter a caption for this photo">
+        </div>
         <p id="photo-hint" class="hint">Drag to move · pinch or slide to zoom</p>
-        <label id="photo-caption-field" class="caption-field" hidden>
-          <span>Caption</span>
-          <input id="photo-caption-text" type="text">
-        </label>
         <label class="slider">
           <span>Zoom</span>
           <input id="zoom" type="range" min="1" max="4" step="0.01">

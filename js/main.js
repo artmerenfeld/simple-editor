@@ -1,5 +1,5 @@
 import { LAYOUTS, PAPER, pageSize, resolveLayout, cellRects } from './layouts.js';
-import { pageModel, drawPage, placement } from './render.js';
+import { pageModel, drawPage, placement, loadCaptionFont } from './render.js';
 import { downscale, photoFromBlob, releasePhoto } from './images.js';
 import {
   state, MODES, CAPTION_FONTS, CAPTION_SIZES, NOTE_LINE_COUNT, subscribe, changed, set, switchMode, restore,
@@ -19,6 +19,7 @@ const canvas = $('preview');
 const ctx = canvas.getContext('2d');
 let model = pageModel(state);
 let frame = 0;
+let previewFont = '';
 
 // --- Drawing ------------------------------------------------------------------
 
@@ -28,6 +29,10 @@ function requestDraw() {
 
 function draw() {
   frame = 0;
+  if ((state.showTitle || state.showNotes || state.showPhotoCaptions) && previewFont !== state.captionFont) {
+    previewFont = state.captionFont;
+    loadCaptionFont(previewFont).then(requestDraw);
+  }
   model = pageModel(state);
   ui.page = clamp(ui.page, 0, model.pageCount - 1);
   if (ui.selectedId && !selectedPhoto()) {
@@ -60,7 +65,6 @@ function draw() {
 
 const settingSliders = document.querySelectorAll('input[type="range"][data-setting]');
 const captionToggles = document.querySelectorAll('[data-caption-toggle]');
-const noteInputs = document.querySelectorAll('[data-note-line]');
 const fontSelect = $('caption-font');
 
 function selectedPhoto() {
@@ -129,13 +133,14 @@ function updateCaptionControls() {
   let enabled = false;
   for (const toggle of captionToggles) {
     toggle.checked = state[toggle.dataset.captionToggle];
-    $(toggle.getAttribute('aria-controls')).hidden = !toggle.checked;
+    for (const id of toggle.getAttribute('aria-controls').split(' ')) $(id).hidden = !toggle.checked;
     enabled ||= toggle.checked;
   }
   $('caption-fields').hidden = !enabled;
+  $('btn-edit-photo-captions').disabled = state.photos.length === 0;
   fontSelect.value = state.captionFont;
   syncText($('title-text'), state.titleText);
-  for (const input of noteInputs) syncText(input, state.noteLines[Number(input.dataset.noteLine)]);
+  syncText($('notes-text'), state.notesText);
 }
 
 function updateControls() {
@@ -148,6 +153,10 @@ function updateControls() {
 
   if (photo) {
     $('photo-caption-field').hidden = !state.showPhotoCaptions;
+    const index = state.photos.indexOf(photo);
+    $('photo-caption-label').textContent = `Caption for photo ${index + 1} of ${state.photos.length}`;
+    $('btn-caption-prev').disabled = index === 0;
+    $('btn-caption-next').disabled = index === state.photos.length - 1;
     syncText($('photo-caption-text'), photo.caption);
     $('zoom').value = photo.zoom;
     $('zoom-out').textContent = `${photo.zoom.toFixed(1)}×`;
@@ -176,6 +185,15 @@ function select(id) {
   ui.selectedId = id;
   ui.swapping = false;
   requestDraw();
+}
+
+function editPhotoCaption(index) {
+  const photo = state.photos[index];
+  if (!photo || !state.showPhotoCaptions) return;
+  ui.page = Math.floor(index / model.perPage);
+  select(photo.id);
+  updateControls();
+  $('photo-caption-text').focus();
 }
 
 // --- Sheet & toast ----------------------------------------------------------------
@@ -587,11 +605,12 @@ for (const toggle of captionToggles) {
 fontSelect.replaceChildren(...Object.keys(CAPTION_FONTS).map((name) => new Option(name)));
 fontSelect.addEventListener('change', () => set({ captionFont: fontSelect.value }));
 $('title-text').addEventListener('input', (e) => set({ titleText: e.target.value }));
-for (const input of noteInputs) {
-  input.addEventListener('input', () => {
-    const noteLines = [...state.noteLines];
-    noteLines[Number(input.dataset.noteLine)] = input.value;
-    set({ noteLines });
+$('notes-text').addEventListener('input', (e) => set({ notesText: e.target.value }));
+$('btn-edit-photo-captions').addEventListener('click', () => editPhotoCaption(ui.page * model.perPage));
+for (const button of document.querySelectorAll('[data-caption-step]')) {
+  button.addEventListener('click', () => {
+    const index = state.photos.indexOf(selectedPhoto());
+    editPhotoCaption(index + Number(button.dataset.captionStep));
   });
 }
 $('photo-caption-text').addEventListener('input', (e) => editSelected((p) => { p.caption = e.target.value; }));
@@ -646,9 +665,11 @@ function validSettings(saved, mode) {
     if (typeof saved[key] === 'boolean') s[key] = saved[key];
   }
   if (typeof saved.titleText === 'string') s.titleText = saved.titleText;
-  if (Array.isArray(saved.noteLines)) {
-    s.noteLines = Array.from({ length: NOTE_LINE_COUNT }, (_, i) =>
-      typeof saved.noteLines[i] === 'string' ? saved.noteLines[i] : '');
+  if (typeof saved.notesText === 'string') {
+    s.notesText = saved.notesText.replace(/\r\n?/g, '\n');
+  } else if (Array.isArray(saved.noteLines)) {
+    s.notesText = saved.noteLines.slice(0, NOTE_LINE_COUNT)
+      .map((line) => (typeof line === 'string' ? line : '')).join('\n').trimEnd();
   }
   if (typeof CAPTION_FONTS[saved.captionFont] === 'string') s.captionFont = saved.captionFont;
   for (const [key, { min, max }] of Object.entries(CAPTION_SIZES)) {

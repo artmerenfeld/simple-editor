@@ -2,6 +2,9 @@
 // Collage and Batch are separate workspaces: each keeps its own settings and photos.
 
 export const CAPTION_FONTS = {
+  Caveat: 'Caveat, cursive',
+  Neucha: 'Neucha, cursive',
+  'Marck Script': '"Marck Script", cursive',
   Arial: 'Arial, sans-serif',
   Georgia: 'Georgia, serif',
   'Courier New': '"Courier New", monospace',
@@ -26,9 +29,9 @@ export const DEFAULTS = {
   showTitle: false,
   titleText: '',
   showNotes: false,
-  noteLines: Array(NOTE_LINE_COUNT).fill(''),
+  notesText: '',
   showPhotoCaptions: false,
-  captionFont: 'Arial',
+  captionFont: 'Caveat',
   titleSizePt: 22,
   notesSizePt: 12,
   photoCaptionSizePt: 10,

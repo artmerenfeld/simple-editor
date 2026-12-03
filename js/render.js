@@ -6,6 +6,15 @@ const ACCENT = '#2f6bff';
 const MM_PER_PT = 25.4 / 72;
 const PHOTO_LINE_SPACING = 1.5;
 
+export function loadCaptionFont(name) {
+  const family = CAPTION_FONTS[name];
+  if (!document.fonts || !family) return Promise.resolve();
+  return Promise.all([
+    document.fonts.load(`16px ${family}`),
+    document.fonts.load(`bold 16px ${family}`),
+  ]).catch((err) => console.warn('Could not load caption font', err));
+}
+
 function captionAreas(state, page, margin) {
   const x = Math.max(3, margin);
   const w = page.w - 2 * x;
@@ -112,6 +121,18 @@ function drawPlaceholder(ctx, rect, radius, dpr) {
   ctx.stroke();
 }
 
+function fittingLength(ctx, chars, width, suffix = '') {
+  let lo = 0;
+  let hi = chars.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    const text = chars.slice(0, mid).join('').trimEnd() + suffix;
+    if (ctx.measureText(text).width <= width) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
 function drawText(ctx, value, x, y, width) {
   const text = value.trim();
   if (!text) return;
@@ -121,15 +142,29 @@ function drawText(ctx, value, x, y, width) {
   }
 
   const chars = Array.from(text);
-  const shortened = (length) => `${chars.slice(0, length).join('').trimEnd()}…`;
-  let lo = 0;
-  let hi = chars.length - 1;
-  while (lo < hi) {
-    const mid = Math.ceil((lo + hi) / 2);
-    if (ctx.measureText(shortened(mid)).width <= width) lo = mid;
-    else hi = mid - 1;
+  const count = fittingLength(ctx, chars, width, '…');
+  ctx.fillText(chars.slice(0, count).join('').trimEnd() + '…', x, y, width);
+}
+
+function wrapNotes(ctx, value, width) {
+  const paragraphs = value.trimEnd().split('\n');
+  const lines = [];
+  for (const [i, paragraph] of paragraphs.entries()) {
+    let remaining = paragraph.trim();
+    while (lines.length < NOTE_LINE_COUNT - 1 && ctx.measureText(remaining).width > width) {
+      const chars = Array.from(remaining);
+      const length = Math.max(1, fittingLength(ctx, chars, width));
+      const prefix = chars.slice(0, length).join('');
+      const wordBreak = /^\s/u.test(remaining.slice(prefix.length)) ? prefix.length : prefix.search(/\s+\S*$/u);
+      const cut = wordBreak > 0 ? wordBreak : prefix.length;
+      lines.push(remaining.slice(0, cut).trimEnd());
+      remaining = remaining.slice(cut).trimStart();
+    }
+    if (lines.length === NOTE_LINE_COUNT - 1 && i < paragraphs.length - 1) remaining += ' …';
+    lines.push(remaining);
+    if (lines.length === NOTE_LINE_COUNT) break;
   }
-  ctx.fillText(shortened(lo), x, y, width);
+  return lines;
 }
 
 function drawRule(ctx, x, y, width) {
@@ -154,11 +189,12 @@ function drawSheetCaptions(ctx, state, { title, notes }, scale, font) {
   if (notes) {
     ctx.font = `${notes.size * scale}px ${font}`;
     ctx.textAlign = 'left';
+    const width = (notes.w - 2) * scale;
+    const lines = wrapNotes(ctx, state.notesText, width);
     for (let i = 0; i < NOTE_LINE_COUNT; i++) {
       const y = notes.y + 3 + (i + 1) * notes.lineHeight - 0.75;
       drawRule(ctx, notes.x * scale, y * scale, notes.w * scale);
-      drawText(ctx, state.noteLines[i], (notes.x + 1) * scale,
-        (y - notes.size * 0.65) * scale, (notes.w - 2) * scale);
+      drawText(ctx, lines[i] ?? '', (notes.x + 1) * scale, (y - notes.size * 0.65) * scale, width);
     }
   }
 }
